@@ -190,13 +190,33 @@ export const showConfigUI = async () => {
     } else if (choice === 'MODEL') {
       const { OPENAI_KEY: key, OPENAI_API_ENDPOINT: apiEndpoint } =
         await getConfig();
-      const models = await getModels(key, apiEndpoint);
-      const model = (await p.select({
-        message: 'Pick a model.',
-        options: models.map((m: Model) => {
+
+      let models: Model[] = [];
+      try {
+        models = await getModels(key, apiEndpoint);
+      } catch {
+        models = [];
+      }
+
+      const modelOptions = models
+        .filter((m: Model) => Boolean(m.id))
+        .map((m: Model) => {
           return { value: m.id, label: m.id };
-        }),
-      })) as string;
+        });
+
+      const model = modelOptions.length
+        ? ((await p.select({
+            message: 'Pick a model.',
+            options: modelOptions,
+          })) as string | symbol)
+        : await p.text({
+            message: 'Enter a model id.',
+            validate: (value) => {
+              if (!value.length) {
+                return 'Please enter a model id';
+              }
+            },
+          });
 
       if (p.isCancel(model)) return;
       await setConfigs([['MODEL', model]]);
